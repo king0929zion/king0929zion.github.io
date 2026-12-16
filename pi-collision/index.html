@@ -114,7 +114,7 @@ dialog .note{margin:15px 0;font-size:14px;padding:12px}
 dialog .primary{height:48px;width:100%;margin-top:22px}
 dialog input{display:block;padding:12px;width:100%;border-radius:12px;border:1px solid #cad4e6;font:20px var(--mono);margin:14px 0 8px}
 .close{width:42px;height:42px;background:var(--light)}
-#phaseActions{display:none}
+#phaseActions,#phaseStatus{display:none}
 @media(hover:hover){
 .soft:hover,.tool:hover,.close:hover{background:var(--light)}
 .primary:hover{background:#174bea}
@@ -150,7 +150,9 @@ h1{font-size:21px}
 #track{height:clamp(164px,42vw,210px)}
 .phase{padding:18px}
 .plot{min-height:315px}
-#phaseActions{display:flex;padding:4px 0 0}
+#phaseActions{display:flex;padding:0}
+#phaseStatus{display:flex;font-size:13px;padding:2px;color:var(--muted)}
+#phaseCount{font-family:var(--mono);font-weight:600;color:var(--ink)}
 #phaseActions button{height:46px}
 .actions{padding:0 18px 18px;gap:10px}
 .actions button{height:48px}
@@ -265,6 +267,7 @@ h1{font-size:17px}
   <div class="plot"><canvas id="phase" role="img" aria-label="速度相空间轨迹"></canvas></div>
   <div class="legend"><span><i class="line"></i>方块互碰</span><span><i class="line wall"></i>撞击左墙</span><span><i class="sector"></i>终止扇区</span></div>
   <div class="note"><b id="equation"></b><span id="explain"></span></div>
+  <div class="row" id="phaseStatus"><span id="contactType"></span><b id="phaseCount"></b></div>
   <div id="phaseActions" class="actions"></div>
  </section>
 </main>
@@ -425,6 +428,10 @@ function value(v){
 }
 function readings(){
   $('count').textContent=num(sim.count);
+  $('phaseCount').textContent=num(sim.count)+' / '+num(sim.target);
+  $('contactType').textContent=sim.done?'已进入终止扇区':sim.count===0?'初始速度':sim.count%2?'方块互碰':'撞击左墙';
+  $('v1').title=sim.a.toFixed(3)+' m/s';
+  $('v2').title=sim.b.toFixed(3)+' m/s';
   $('v1').textContent=value(sim.a);
   $('v2').textContent=value(sim.b);
   const energy=(sim.a**2+sim.mass*sim.b**2)/2;
