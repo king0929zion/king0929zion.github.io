@@ -234,7 +234,7 @@ body.compact #toast{top:6px}
 <div id="feedback" role="status"></div>
 <label class="switch tline" style="font-size:13px">在本机记住地址、协议和模型<input id="rememberApi" type="checkbox"></label>
 <div class="line actionsApi"><button class="box" id="removeApi">删除配置</button><button class="box" id="applyApi">保存并启用</button></div>
-<div class="line"><button id="returnSettings" class="minor">返回设置</button><button id="goOffline" class="minor">切回离线</button></div>
+<div class="line"><button id="returnSettings" class="minor">返回设置</button><button id="goOffline" class="minor">断开 AI</button></div>
 </section>
 <div id="settings" hidden>
 <button id="openApi" data-panel="services"><strong>AI 服务</strong><span id="serviceHint">添加自定义 API</span></button><hr>
@@ -244,7 +244,7 @@ body.compact #toast{top:6px}
 <div class="note">保留当前姿势和表情。PNG 尺寸为 2508 × 2508。</div>
 <hr><div class="line"><button class="box" id="reset">复位模型</button><button class="box" id="clear">清空对话</button></div>
 <hr><div class="line"><button class="box" id="lock">隐藏并锁定工具栏</button></div>
-<div class="note" id="offline">离线演示使用预设台词，未连接云端 AI。对话仅在当前页面保留。</div></div>
+<div class="note" id="offline">未连接 AI。对话仅在当前页面保留。</div></div>
 </div></aside></main><div id="toast" role="status"></div>
 <script>/*
  * Amadeus / Kurisu   ·   Frontal portrait rig
@@ -854,6 +854,12 @@ function create(actor,options={}){
    })
   })
  }
+ function react(action,expression){
+  if(mode==='waiting'||mode==='speaking'){actor.blink();return}
+  stop('reacting')
+  cue(c(0,action,expression),true)
+  later(1250,()=>idle())
+ }
  function speak(text,a='talk',e='neutral'){
   stop('speaking')
   let ms=Math.max(1850,Math.min(7800,Array.from(String(text)).length*116))
@@ -915,7 +921,7 @@ function create(actor,options={}){
  }
  schedule(range(1600,2400))
  return {
-  listen,wait,speak,manual,block,setEnabled,pause,
+  listen,wait,speak,react,manual,block,setEnabled,pause,
   clearOffset(){actor.set(rest)},
   reset(){first=true;lastScene=-1;idle(1900)},
   get mode(){return mode},get enabled(){return enabled},
@@ -1081,10 +1087,11 @@ el.onpointerup=ev=>{
  const tap=!pressed.moved,[x,y]=mapPoint(ev);pressed=null;director.block('drag',false)
  if(ev.pointerType!=='mouse')actor.look()
  if(!tap||y<17||y>1254||Math.abs(x-625)>(y<690?292:426))return
- if(y<305)say('……别乱摸，头发都被你弄乱了。','deny','shy')
- else if(y<670)say('喂，你在测试触摸精度，还是在测试我的耐心？','startle','surprised')
- else if(Math.abs(x-625)<115)say('领带是正的。你歪一下头再看。','fold','doubtful')
- else say('有话就直说。我在听。','agree','smile')
+ if(paused)return
+ if(y<305)director.react('deny','shy')
+ else if(y<670)director.react('startle','surprised')
+ else if(Math.abs(x-625)<115)director.react('fold','doubtful')
+ else director.react('agree','smile')
 }
 
 const chat=$('chat'),field=$('message')
@@ -1134,6 +1141,7 @@ async function updateSend(){
 }
 function setPending(on){
  pending=on;updateSend()
+ $('stopReply').hidden=!on
  if(typing){typing.remove();typing=null}
  if(!on)return
  typing=document.createElement('div');typing.className='row typing fresh'
@@ -1171,7 +1179,6 @@ if(window.visualViewport){
  window.visualViewport.addEventListener('resize',fit)
  fit()
 }
-const intro='怎么突然安静了？我还以为你终于有了什么值得讨论的发现。'
 // Text-only host replies can omit cues. Explicit host directions always take priority.
 function fromText(line){
  if(!director.enabled)return ['talk','neutral']
@@ -1196,39 +1203,73 @@ function say(text,a,e){
 }
 $('clear').onclick=()=>{
  cancelReply();context=[];$('problem').hidden=true;history.length=0;lastItem=null;lastStamp=0;setPending(false);chat.replaceChildren()
- stop();director.reset();add('记录清空了。好了，从哪里重新开始？');close()
+ stop();director.reset();close()
 }
 
-// Simple offline responses. An embedding app may provide its own async responder.
-const replies=[
- [/克里斯蒂娜|christina|助手/i,'跟你说过多少次了，我叫牧濑红莉栖。别擅自给人加奇怪的后缀。','fold','doubtful'],
- [/挥手|再见|拜拜|bye/i,'好啦，下次见。回去记得把实验记录备份。','wave','smile'],
- [/你好|早安|早上好|hello|hey|hi\b|在吗|哈喽/i,'我在。实验室今天难得这么安静，你倒是来得正好。','wave','smile'],
- [/时间(?!机器)|几点/,()=>'现在是 '+stamp()+'。别只看钟，今天的实验记录写完了吗？','read','neutral'],
- [/手机|消息|短信/,'我看到了。你就坐在旁边，为什么还要发消息？','read','doubtful'],
- [/可爱|喜欢|漂亮|脸红|害羞/,'……这种事，突然说出来干什么。先、先回到刚才的话题。','deny','shy'],
- [/惊|吓|突然/,'等一下！你先说清楚，刚才动了哪个开关？','startle','surprised'],
- [/笑|开心|眨眼/,'就这一次。要是敢截图，你就自己写完今天的报告。','agree','wink'],
- [/世界线|时间机器|实验|物理|科学/,'先把能测量的量列出来。一个漂亮的猜想，得经得住实验才算数。','explain','serious'],
- [/晚安|睡觉|困|累/,'那今天就到这里。关掉屏幕，明天再一起看。晚安。','agree','smile'],
- [/名字|你是谁|红莉栖/,'我是牧濑红莉栖。至于你为什么盯着我看了这么久，我也很好奇。','talk','neutral'],
- [/思考|想一想|为什么|怎么/,'等一下，让我想想。你能把最开始的条件再说一遍吗？','think','doubtful']
-]
-function offline(q){
- const r=replies.find(a=>a[0].test(q))
- if(r)return [typeof r[1]==='function'?r[1]():r[1],r[2],r[3]]
- return [
- ['嗯，我在听。你是从什么时候开始这么想的？','talk','neutral'],
- ['这个说法倒是挺有意思。你有证据，还是只有直觉？','think','doubtful'],
- ['先记下来吧。灵感这种东西，等你想起要找它就已经跑了。','read','smile'],
- ['原来如此……那接下来轮到你告诉我，你打算怎么验证它。','explain','serious']
- ][Math.floor(history.length/2)%4]
+// Only assistant output is split. Keep newlines, code and the user's text intact.
+function splitReply(text){
+ const parts=[]
+ let piece='',code='',offset=0
+ for(const match of text.matchAll(/`+|~{3,}|\|{3,}|｜{3,}/gu)){
+  const token=match[0]
+  piece+=text.slice(offset,match.index)
+  offset=match.index+token.length
+  if(token[0]==='`'||token[0]==='~'){
+   if(!code)code=token
+   else if(token===code)code=''
+   piece+=token
+  }else if(code)piece+=token
+  else{
+   if(piece.trim())parts.push(piece.trim())
+   piece=''
+  }
+ }
+ piece+=text.slice(offset)
+ if(piece.trim())parts.push(piece.trim())
+ // Bound animation time and DOM growth even for malformed generated content.
+ if(parts.length>24)parts.splice(23,parts.length-23,parts.slice(23).join('\n'))
+ return parts
 }
+let skipDelay=null
+function betweenBubbles(ms){
+ return new Promise(resolve=>{
+  const timer=setTimeout(finish,ms)
+  function finish(){clearTimeout(timer);skipDelay=null;resolve()}
+  skipDelay=finish
+ })
+}
+async function deliver(answer,token,input=null){
+ const [text,action,expression]=answer
+ const parts=typeof text==='string'?splitReply(text):[]
+ if(!parts.length)throw new ServiceError('没有收到有效文字，请重试。')
+ const response={role:'assistant',content:''}
+ for(let i=0;i<parts.length;i++){
+  if(i)await betweenBubbles(Math.min(1100,440+parts[i-1].length*24,7500/(parts.length-1)))
+  if(token!==turn)return
+  const piece=parts[i]
+  say(piece,i===0?action:undefined,i===0?expression:undefined)
+  // A single model turn, even if several bubbles have already been shown.
+  if(input){
+   if(!i)context=[...input,response]
+   response.content+=(i?' ||| ':'')+piece
+  }
+  setPending(i+1<parts.length)
+ }
+}
+function hostSay(text,action,expression){
+ if(pending)return
+ const token=++turn
+ return deliver([text,action,expression],token).catch(err=>{
+  if(token===turn){setPending(false);director.reset()}
+  throw err
+ })
+}
+
 
 // All credentials stay in this closure. No persistence or proxy.
 const services=new Map()
 let selected=null,editing=null,nextId=0,listRequest=null,replyRequest=null,models=[],context=[]
-const rolePrompt='你是牧濑红莉栖，正在通过 Amadeus 和用户聊天。用用户的语言直接回复，理性、机敏、偶尔嘴硬但关心对方。日常对话简洁自然，复杂问题给出充分解释。只输出给对方看的消息，不要旁白、动作标记或角色前缀。'
+const rolePrompt='你是牧濑红莉栖，正在通过 Amadeus 和用户聊天。用用户的语言直接回复，理性、机敏、偶尔嘴硬但关心对方。日常对话简洁自然，复杂问题给出充分解释。只输出给对方看的消息，不要旁白、动作标记或角色前缀。像在即时通讯软件里聊天，简短回答可以只有一条。想连发多条消息时，用三个半角竖线 ||| 分隔，每次通常 2 到 4 条。只在两条独立消息之间使用分隔符，普通换行和代码保留在同一条消息里。'
 class ServiceError extends Error{}
 function cleanBase(raw){
  let url
@@ -1335,13 +1376,15 @@ const profileLabel=cfg=>new URL(cfg.base).host+' · '+cfg.model
 function refreshRoute(){
  const cfg=services.get(selected)
  $('serviceHint').textContent=cfg?cfg.model:external?'宿主应用':'添加自定义 API'
- $('route').hidden=!cfg
- $('routeName').textContent=cfg?profileLabel(cfg):''
- $('offline').textContent=cfg?'当前对话使用 '+profileLabel(cfg)+'。密钥在刷新后清除。':external?'已使用宿主应用的对话服务。':'离线演示使用预设台词，未连接云端 AI。对话仅在当前页面保留。'
+ $('route').hidden=!cfg&&!external
+ $('routeName').textContent=cfg?profileLabel(cfg):external?'宿主应用':''
+ field.placeholder=cfg||external?'信息':'未连接 AI'
+ $('offline').textContent=cfg?'当前对话使用 '+profileLabel(cfg)+'。密钥在刷新后清除。':external?'已使用宿主应用的对话服务。':'未连接 AI。请在「AI 服务」中配置模型。'
  $('problem').hidden=true
 }
 function cancelReply(){
  turn++
+ skipDelay?.()
  if(replyRequest)replyRequest.abort()
  replyRequest=null;$('stopReply').hidden=true
  if(pending){setPending(false);director.reset()}
@@ -1412,7 +1455,7 @@ function openCatalog(){
 $('profiles').onchange=()=>editService($('profiles').value||null)
 $('newApi').onclick=()=>{editService(null);$('endpoint').focus()}
 $('returnSettings').onclick=()=>show('settings')
-$('goOffline').onclick=()=>{selectService(null);toast('已切回离线对话')}
+$('goOffline').onclick=()=>{selectService(null);toast('已断开 AI')}
 $('endpoint').oninput=()=>{
  // Never silently move a saved credential to an edited destination.
  if($('secret').value){$('secret').value='';toast('地址变更，请重新填写密钥')}
@@ -1463,15 +1506,11 @@ $('removeApi').onclick=()=>{
  toast(saved?'配置已删除':'页面已移除，本机存储更新失败')
 }
 $('stopReply').onclick=()=>{cancelReply();toast('已停止等待回复')}
-async function askService(cfg,q,token){
+async function askService(cfg,input){
  const controller=new AbortController()
- replyRequest=controller;$('stopReply').hidden=false
- const input=[...context.slice(-18),{role:'user',content:q}]
- try{
-  const answer=responseText(await callService(cfg,controller,input))
-  if(token===turn)context=[...input,{role:'assistant',content:answer}]
-  return answer
- }finally{if(replyRequest===controller){replyRequest=null;$('stopReply').hidden=true}}
+ replyRequest=controller
+ try{return responseText(await callService(cfg,controller,input))}
+ finally{if(replyRequest===controller)replyRequest=null}
 }
 restoreProfiles();refreshRoute()
 
@@ -1489,25 +1528,21 @@ $('form').onsubmit=async ev=>{
   return
  }
  if(pending)return
+ const cfg=services.get(selected),responder=external
+ if(!cfg&&!responder){
+  toast('未连接 AI，消息未发送')
+  return
+ }
  field.value='';resizeField();stop();pause(false)
  $('problem').hidden=true
  const token=++turn
  add(q,true);setPending(true);director.wait()
  try{
-  let answer
-  const cfg=services.get(selected)
-  if(cfg){
-   answer=[await askService(cfg,q,token)]
-  }else if(external){
-   const reply=await external(q,history.map(m=>({...m})))
-   answer=typeof reply==='string'?[reply]:[reply.text,reply.action,reply.expression]
-  }else{
-   answer=offline(q)
-   await new Promise(resolve=>setTimeout(resolve,650))
-  }
+  const input=cfg?[...context.slice(-18),{role:'user',content:q}]:null
+  const reply=cfg?await askService(cfg,input):await responder(q,history.map(m=>({...m})))
   if(token!==turn)return
-  if(!answer[0])throw Error('Empty response')
-  setPending(false);say(...answer)
+  const answer=typeof reply==='string'?[reply]:[reply?.text,reply?.action,reply?.expression]
+  await deliver(answer,token,input)
  }catch(err){
   if(token!==turn)return
   setPending(false);director.reset()
@@ -1544,7 +1579,7 @@ $('asPNG').onclick=()=>{
  im.onload=()=>{c.getContext('2d').drawImage(im,0,0,2508,2508);URL.revokeObjectURL(link);c.toBlob(b=>save(b,'png'),'image/png')};
  im.onerror=()=>{URL.revokeObjectURL(link);toast('转换失败，请尝试导出 SVG')};im.src=link
 }
-window.AmadeusChat={actor,say,setAutonomy,get activity(){return director.mode},get autonomous(){return director.enabled},setResponder(fn){cancelReply();context=[];selected=null;external=fn;refreshRoute()}}
-syncPause();resizeField();add(intro)
+window.AmadeusChat={actor,say:hostSay,setAutonomy,get activity(){return director.mode},get autonomous(){return director.enabled},setResponder(fn){cancelReply();context=[];selected=null;external=fn;refreshRoute()}}
+syncPause();resizeField()
 })()
 </script></body></html>
