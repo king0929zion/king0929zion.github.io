@@ -145,6 +145,39 @@ body.compact #panel{max-height:calc(var(--app-height) - 10px)}
 body.compact #toast{top:6px}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
+#openApi{display:flex;align-items:center;width:100%;gap:12px;padding:12px 14px;background:#dfba7210;border:1px solid #d0aa6750;border-radius:12px;text-align:left}
+#openApi strong{color:#edd19c;font-weight:600}
+#serviceHint,#routeName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#serviceHint{flex:1;text-align:right;font-size:13px;color:#bcb5a7}
+#openApi:after{content:"";width:7px;height:7px;transform:rotate(45deg);border:solid #c6ac7c;border-width:1px 1px 0 0}
+#panel.configuring{max-height:min(92dvh,calc(var(--app-height,100dvh) - 12px));overscroll-behavior:contain}
+#services input:not([type=checkbox]),#services select{display:block;width:100%;min-width:0;font:16px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#f3f1ed;background-color:#090909;border:1px solid #393934;border-radius:11px;padding:10px 12px;min-height:43px;outline:none}
+#services select{font-size:14px;padding:9px}
+#services select:focus,#services input:focus{border-color:#c5a573}
+#services .minor,#pull,#collapse,#stopReply{color:var(--gold);font-size:13px;white-space:nowrap;min-height:36px;padding:2px 4px}
+.protocol{margin-top:12px;font-size:13px}
+#services #protocol{width:auto;min-height:36px;padding:5px}
+.caption{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:550;margin:12px 0 5px}
+.caption span,#privacy,.counter,#feedback{color:#a7a39c;font-weight:400;font-size:12px}
+#privacy{margin:8px 0 0;overflow-wrap:anywhere}
+#services #pull{background:#cda96d1a;border-radius:16px;padding:4px 12px;min-height:32px}
+#modelBrowser{margin-top:10px}
+#services #filterModels{border-radius:20px;background:#252526;min-height:38px;padding:7px 14px}
+.counter{padding:0 5px}
+#catalog{max-height:min(23dvh,200px);overflow:auto;scrollbar-width:thin;border-radius:10px;background:#090909}
+#catalog button{display:block;text-align:left;width:100%;padding:10px 12px;overflow-wrap:anywhere;border-bottom:1px solid #ffffff10}
+#catalog button:hover{background-color:#dcc28815}
+#catalog small{display:block;color:#a9a69d;margin-top:2px;font-size:12px}
+#catalog button[aria-pressed=true]{border-radius:9px}
+#feedback{overflow-wrap:anywhere;margin-top:10px;color:#d9c49d}
+#feedback[data-bad=true],#services #removeApi{color:#ffa295}
+.actionsApi{margin:13px 0 5px}
+#panel #applyApi{background:#e6c68d;color:#21180c;font-weight:600;min-height:43px;flex:1.6}
+#route{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#b6c0cf;background:#111113;min-height:31px;padding:0 16px;flex:none}
+#route:before{content:"";background:#8fbfff;border-radius:50%;height:6px;width:6px;flex:none}
+#stopReply{min-height:31px;color:#86bdff}
+#problem{color:#efa89d;font-size:12px;padding:6px 18px 0;max-height:72px;overflow:auto}
+@media(max-height:505px){#panel.configuring{bottom:0}#route{min-height:26px}#stopReply{min-height:26px}}
 </style>
 </head>
 <body><main>
@@ -160,7 +193,9 @@ body.compact #toast{top:6px}
 <button class="tool" data-icon="mood" data-panel="faces">表情</button>
 <button class="tool" data-icon="move" data-panel="view">视角</button>
 <button class="tool" data-icon="tune" data-panel="settings">设置</button></div>
+<div id="route" hidden><span id="routeName"></span><button id="stopReply" hidden>停止</button></div>
 <div class="chat" id="chat" role="log" aria-label="和牧濑红莉栖的对话" aria-live="polite" aria-relevant="additions"></div>
+<div id="problem" role="alert" hidden></div>
 <form class="composer" id="form" autocomplete="off">
 <button type="button" class="sound" data-icon="wave" data-panel="audio" aria-label="音频口型" title="音频口型"></button>
 <div class="entry">
@@ -181,7 +216,28 @@ body.compact #toast{top:6px}
 <div class="line"><button class="box" id="load" data-icon="wave">选择本地音频</button><button class="box" id="unload" hidden>移除</button></div>
 <div class="slide"><label for="open">张口</label><input type="range" id="open" min="0" max="100" value="0"><output id="openValue">0%</output></div>
 <div class="note">播放时嘴型随音量变化，文件只在本机使用。将张口调回 0，恢复动作自带的口型。</div></div>
+<section id="services" hidden>
+<div class="line"><select id="profiles" aria-label="切换 API 配置"></select><button id="newApi" class="minor">＋ 添加</button></div>
+<div class="line protocol"><label for="protocol">兼容协议</label><select id="protocol"><option value="chat/completions">Chat Completions</option><option value="responses">Responses</option></select></div>
+<label class="caption" for="endpoint">API 地址 <span>含版本路径，例如 /v1</span></label>
+<input type="url" id="endpoint" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="https://api.example.com/v1">
+<label class="caption" for="secret">API Key <span>免密服务可留空</span></label>
+<input type="password" id="secret" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="粘贴密钥，不需要 Bearer 前缀">
+<p id="privacy">密钥仅保存在内存中，刷新即清除。请使用可信服务的低额度临时密钥，浏览器会直接向该服务发送请求。</p>
+<div class="caption"><label for="modelId">模型 ID</label><button id="pull">拉取模型</button></div>
+<input id="modelId" placeholder="从列表选择或手动输入" autocomplete="off" spellcheck="false" autocapitalize="none">
+<div id="modelBrowser" hidden>
+<input type="search" id="filterModels" autocomplete="off" spellcheck="false" autocapitalize="none" aria-label="搜索模型" placeholder="搜索名称、模型 ID 或提供商">
+<div class="line counter"><span id="total" aria-live="polite"></span><button id="collapse">收起列表</button></div>
+<div id="catalog" aria-label="可选模型"></div>
+</div>
+<div id="feedback" role="status"></div>
+<label class="switch tline" style="font-size:13px">在本机记住地址、协议和模型<input id="rememberApi" type="checkbox"></label>
+<div class="line actionsApi"><button class="box" id="removeApi">删除配置</button><button class="box" id="applyApi">保存并启用</button></div>
+<div class="line"><button id="returnSettings" class="minor">返回设置</button><button id="goOffline" class="minor">切回离线</button></div>
+</section>
 <div id="settings" hidden>
+<button id="openApi" data-panel="services"><strong>AI 服务</strong><span id="serviceHint">添加自定义 API</span></button><hr>
 <div class="line"><button class="box" id="black" aria-pressed="true">纯黑背景</button><button class="box" id="alpha" aria-pressed="false">透明预览</button></div>
 <div class="note">棋盘格仅用于预览，导出始终保留透明通道。</div>
 <hr><div class="line"><button class="box" id="asSVG" data-icon="down">导出 SVG</button><button class="box" id="asPNG" data-icon="down">导出 PNG</button></div>
@@ -893,7 +949,7 @@ const K=window.Amadeus,el=$('character'),actor=K.mount(el,{fps:30})
 const actionNames=['待机','挥手','思考','讲解','点头','摇头','说话','惊讶','看手机','抱臂']
 const expressionNames=['平静','微笑','开心','认真','吃惊','害羞','困倦','质疑','眨单眼']
 const paired=['neutral','smile','doubtful','serious','pleased','doubtful','neutral','surprised','neutral','serious']
-const titles={poses:'动作',faces:'表情',view:'视角',audio:'音频口型',settings:'设置'}
+const titles={poses:'动作',faces:'表情',view:'视角',audio:'音频口型',settings:'设置',services:'AI 服务'}
 const params={yaw:0,pitch:0,roll:0}
 const anchors=[-1,-.5,0,.5,1]
 let paused=false,tourId=null,action='idle',zoom=false,toastId,turn=0
@@ -913,6 +969,9 @@ function toast(text){
 }
 function show(key){
  if(key&&(!Object.hasOwn(titles,key)||(!unlocked&&key!=='audio')))return
+ if(!$('services').hidden&&key!=='services')leaveServices()
+ $('panel').classList.toggle('configuring',key==='services')
+ if(key==='services')editService(selected||services.keys().next().value||null)
  director.block('panel',!!key)
  if(key==='view')director.clearOffset()
  $('panel').hidden=$('dismiss').hidden=!key
@@ -1136,7 +1195,7 @@ function say(text,a,e){
  director.speak(text,a,e);add(text)
 }
 $('clear').onclick=()=>{
- turn++;history.length=0;lastItem=null;lastStamp=0;setPending(false);chat.replaceChildren()
+ cancelReply();context=[];$('problem').hidden=true;history.length=0;lastItem=null;lastStamp=0;setPending(false);chat.replaceChildren()
  stop();director.reset();add('记录清空了。好了，从哪里重新开始？');close()
 }
 
@@ -1166,6 +1225,256 @@ function offline(q){
  ][Math.floor(history.length/2)%4]
 }
 
+// All credentials stay in this closure. No persistence or proxy.
+const services=new Map()
+let selected=null,editing=null,nextId=0,listRequest=null,replyRequest=null,models=[],context=[]
+const rolePrompt='你是牧濑红莉栖，正在通过 Amadeus 和用户聊天。用用户的语言直接回复，理性、机敏、偶尔嘴硬但关心对方。日常对话简洁自然，复杂问题给出充分解释。只输出给对方看的消息，不要旁白、动作标记或角色前缀。'
+class ServiceError extends Error{}
+function cleanBase(raw){
+ let url
+ try{url=new URL(raw.trim())}catch{throw new ServiceError('请填写完整的 API 地址。')}
+ const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname)
+ if(url.protocol!=='https:'&&!(local&&url.protocol==='http:'))throw new ServiceError('远程服务需要 HTTPS。本机服务可使用 localhost。')
+ if(url.username||url.password||url.search||url.hash||/[?#]/.test(raw))throw new ServiceError('地址中请勿包含账号、参数或密钥。')
+ const rawPath=url.pathname.replace(/\/+$/,'')
+ const path=rawPath.replace(/\/(?:models|chat\/completions|responses)$/i,'')
+ return url.origin+(rawPath?path:'/v1')
+}
+const configKey='amadeus.profiles.v1'
+function persistProfiles(){
+ const rows=[]
+ for(const {base,protocol,model,remember} of services.values()){
+  if(remember)rows.push({base,protocol,model})
+ }
+ try{
+  if(rows.length)localStorage.setItem(configKey,JSON.stringify(rows))
+  else localStorage.removeItem(configKey)
+  return true
+ }catch{return false}
+}
+function restoreProfiles(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(configKey)||'[]')
+  for(const {base,model,protocol} of saved){
+   if(!['responses','chat/completions'].includes(protocol)||typeof model!=='string'||!model.trim())continue
+   if(cleanBase(base+'/models')!==base)continue
+   services.set(String(++nextId),{base,model,protocol,remember:true,key:''})
+  }
+ }catch{} // Storage can be disabled. Never auto-connect a restored configuration.
+}
+function statusError(code,list){
+ const msg={
+  400:'接口拒绝了请求，请检查协议和模型 ID。',
+  401:'密钥无效或已过期，请检查 API Key。',
+  403:'服务拒绝访问，请确认密钥权限或来源限制。',
+  404:list?'找不到模型列表，可检查版本路径或手填模型 ID。':'找不到接口或模型，请检查地址、协议和模型 ID。',
+  405:'服务不支持此请求方式，请检查接口地址。',
+  429:'请求过于频繁或额度不足，请稍后再试。'
+ }
+ return new ServiceError('HTTP '+code+' · '+(msg[code]||(code>=500?'服务暂时不可用。':'请检查服务配置。')))
+}
+async function callService(cfg,controller,input=null){
+ const list=input===null,headers={Accept:'application/json'}
+ if(cfg.key)headers.Authorization='Bearer '+cfg.key
+ let body,expired=false
+ if(!list){
+  headers['Content-Type']='application/json'
+  body=JSON.stringify(cfg.protocol==='responses'
+   ?{model:cfg.model,instructions:rolePrompt,input,store:false,stream:false}
+   :{model:cfg.model,messages:[{role:'system',content:rolePrompt},...input],stream:false})
+ }
+ const timeout=setTimeout(()=>{expired=true;controller.abort()},list?20000:120000)
+ try{
+  const response=await fetch(cfg.base+'/'+(list?'models':cfg.protocol),{
+   method:list?'GET':'POST',headers,body,signal:controller.signal,
+   cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
+  })
+  if(!response.ok)throw statusError(response.status,list)
+  const data=await response.json()
+  if(data?.error)throw new ServiceError('服务返回错误，请检查密钥权限、模型与协议。')
+  return data
+ }catch(err){
+  if(err instanceof ServiceError)throw err
+  if(expired)throw new ServiceError('请求超时，请重试或切换服务。')
+  if(err.name==='SyntaxError')throw new ServiceError('接口未返回 JSON，请确认填写的是 API 地址。')
+  throw new ServiceError('连接失败，请检查地址、网络及服务是否允许浏览器跨域访问（CORS）。')
+ }finally{clearTimeout(timeout)}
+}
+function parseModels(json){
+ const items=Array.isArray(json)?json:json?.data??json?.models
+ if(!Array.isArray(items))throw new ServiceError('无法识别列表格式，可直接填写模型 ID。')
+ const seen=new Set(),out=[]
+ for(const item of items){
+  const raw=typeof item==='string'?item:item?.id||item?.model||item?.name
+  if(typeof raw!=='string'||!raw.trim()||seen.has(raw.trim()))continue
+  const id=raw.trim()
+  seen.add(id)
+  const label=[item?.name,item?.owned_by||item?.provider].filter(x=>typeof x==='string'&&x!==id).join(' · ')
+  out.push({id,label,search:(id+' '+label).toLowerCase()})
+ }
+ return out.sort((a,b)=>a.id.localeCompare(b.id))
+}
+function responseText(data){
+ const parts=data?.choices?.[0]?.message?.content??data?.output_text??data?.output?.filter?.(x=>x?.type==='message').flatMap(x=>x.content||[])
+ const out=typeof parts==='string'?parts:Array.isArray(parts)?parts.map(x=>typeof x==='string'?x:x?.text||x?.refusal||'').join(''):''
+ if(!out.trim())throw new ServiceError('模型未返回文字，请检查协议或选择聊天模型。')
+ return out.trim()
+}
+function notice(msg='',bad=false){
+ $('feedback').textContent=msg;$('feedback').dataset.bad=String(bad)
+}
+function draft(requireModel){
+ const base=cleanBase($('endpoint').value)
+ const key=$('secret').value.trim().replace(/^Bearer\s+/i,'')
+ if(key&&/[^\x21-\x7e]/.test(key))throw new ServiceError('密钥中有空格或非法字符。')
+ const model=$('modelId').value.trim()
+ if(requireModel&&!model)throw new ServiceError('请先选择或输入模型 ID。')
+ return {base,key,model,protocol:$('protocol').value}
+}
+const profileLabel=cfg=>new URL(cfg.base).host+' · '+cfg.model
+function refreshRoute(){
+ const cfg=services.get(selected)
+ $('serviceHint').textContent=cfg?cfg.model:external?'宿主应用':'添加自定义 API'
+ $('route').hidden=!cfg
+ $('routeName').textContent=cfg?profileLabel(cfg):''
+ $('offline').textContent=cfg?'当前对话使用 '+profileLabel(cfg)+'。密钥在刷新后清除。':external?'已使用宿主应用的对话服务。':'离线演示使用预设台词，未连接云端 AI。对话仅在当前页面保留。'
+ $('problem').hidden=true
+}
+function cancelReply(){
+ turn++
+ if(replyRequest)replyRequest.abort()
+ replyRequest=null;$('stopReply').hidden=true
+ if(pending){setPending(false);director.reset()}
+}
+function selectService(id){
+ cancelReply();context=[];selected=id;external=null
+ refreshRoute();close();scrollToEnd()
+}
+function resetCatalog(){
+ listRequest?.abort();listRequest=null;models=[]
+ $('pull').textContent='拉取模型'
+ $('filterModels').value='';$('modelBrowser').hidden=true
+ $('catalog').replaceChildren();notice()
+}
+function leaveServices(){
+ resetCatalog();$('secret').value=''
+}
+function editService(id){
+ leaveServices()
+ editing=id
+ const cfg=services.get(id),select=$('profiles')
+ select.replaceChildren()
+ for(const [key,value] of services)select.add(new Option((selected===key?'当前 · ':'')+profileLabel(value),key))
+ select.add(new Option('新建 API 配置',''))
+ select.value=id||''
+ $('endpoint').value=cfg?(cfg.base===new URL(cfg.base).origin?cfg.base+'/'+cfg.protocol:cfg.base):''
+ $('rememberApi').checked=!!cfg?.remember
+ $('secret').value=cfg?.key||''
+ $('modelId').value=cfg?.model||''
+ $('protocol').value=cfg?.protocol||'chat/completions'
+ if(cfg?.models?.length){models=cfg.models;$('pull').textContent='重新拉取';notice('点击模型 ID 可再次搜索已拉取的列表。')}
+ if(cfg?.remember&&!cfg.key)notice('已恢复配置。如服务需要密钥，请重新填写。')
+ $('removeApi').hidden=!cfg;$('removeApi').textContent='删除配置'
+ $('goOffline').hidden=!selected&&!external
+ $('panel').scrollTop=0
+}
+function drawCatalog(){
+ const words=$('filterModels').value.toLowerCase().trim().split(/\s+/)
+ const results=models.filter(m=>words.every(q=>m.search.includes(q)))
+ const list=$('catalog')
+ list.replaceChildren();list.scrollTop=0
+ $('total').textContent=results.length?results.length+' / '+models.length+' 个模型':'没有匹配项，可手动输入 ID'
+ let count=0
+ function more(){
+  const end=Math.min(results.length,count+60)
+  while(count<end){
+   const item=results[count++],btn=document.createElement('button')
+   btn.textContent=item.id;btn.setAttribute('aria-pressed',String($('modelId').value===item.id))
+   if(item.label){const sub=document.createElement('small');sub.textContent=item.label;btn.append(sub)}
+   btn.onclick=()=>{
+    $('modelId').value=item.id
+    $('modelBrowser').hidden=true;notice('已选择 '+item.id)
+    $('applyApi').scrollIntoView({block:'nearest'})
+   }
+   list.append(btn)
+  }
+  if(count<results.length){
+   const btn=document.createElement('button')
+   btn.textContent='显示更多模型';btn.onclick=()=>{btn.remove();more()};list.append(btn)
+  }
+ }
+ more()
+}
+function openCatalog(){
+ $('modelBrowser').hidden=false;drawCatalog()
+ $('modelBrowser').scrollIntoView({block:'nearest'})
+}
+$('profiles').onchange=()=>editService($('profiles').value||null)
+$('newApi').onclick=()=>{editService(null);$('endpoint').focus()}
+$('returnSettings').onclick=()=>show('settings')
+$('goOffline').onclick=()=>{selectService(null);toast('已切回离线对话')}
+$('endpoint').oninput=()=>{
+ // Never silently move a saved credential to an edited destination.
+ if($('secret').value){$('secret').value='';toast('地址变更，请重新填写密钥')}
+ resetCatalog()
+}
+$('secret').oninput=resetCatalog
+$('endpoint').onchange=()=>{
+ const path=$('endpoint').value.trim().replace(/\/+$/,'')
+ if(/\/responses$/i.test(path))$('protocol').value='responses'
+ if(/\/chat\/completions$/i.test(path))$('protocol').value='chat/completions'
+}
+$('modelId').oninput=()=>{notice();if(!$('modelBrowser').hidden)drawCatalog()}
+$('filterModels').oninput=drawCatalog
+$('collapse').onclick=()=>{$('modelBrowser').hidden=true}
+$('modelId').onclick=()=>{if(models.length&&$('modelBrowser').hidden)openCatalog()}
+$('pull').onclick=async()=>{
+ if(listRequest){resetCatalog();notice('已取消拉取');return}
+ let cfg
+ try{cfg=draft(false)}catch(e){notice(e.message,true);return}
+ resetCatalog()
+ const controller=new AbortController()
+ listRequest=controller;$('pull').textContent='取消拉取'
+ notice('正在从 '+new URL(cfg.base).host+' 获取模型…')
+ try{
+  const data=await callService(cfg,controller)
+  if(listRequest!==controller)return
+  models=parseModels(data)
+  if(!models.length){notice('列表为空，可手动输入模型 ID。',true);return}
+  notice();openCatalog()
+ }catch(e){if(listRequest===controller)notice(e.message,true)}
+ finally{if(listRequest===controller){listRequest=null;$('pull').textContent='重新拉取'}}
+}
+$('applyApi').onclick=()=>{
+ let cfg
+ try{cfg=draft(true)}catch(e){notice(e.message,true);return}
+ const id=editing||String(++nextId)
+ services.set(id,{...cfg,remember:$('rememberApi').checked,models})
+ const saved=persistProfiles()
+ selectService(id)
+ toast(saved?'已启用，发送消息即可测试':'已启用，本机存储不可用')
+}
+$('removeApi').onclick=()=>{
+ if($('removeApi').textContent==='删除配置'){$('removeApi').textContent='确认删除';return}
+ services.delete(editing)
+ const saved=persistProfiles()
+ if(selected===editing)selectService(null)
+ else editService(selected)
+ toast(saved?'配置已删除':'页面已移除，本机存储更新失败')
+}
+$('stopReply').onclick=()=>{cancelReply();toast('已停止等待回复')}
+async function askService(cfg,q,token){
+ const controller=new AbortController()
+ replyRequest=controller;$('stopReply').hidden=false
+ const input=[...context.slice(-18),{role:'user',content:q}]
+ try{
+  const answer=responseText(await callService(cfg,controller,input))
+  if(token===turn)context=[...input,{role:'assistant',content:answer}]
+  return answer
+ }finally{if(replyRequest===controller){replyRequest=null;$('stopReply').hidden=true}}
+}
+restoreProfiles();refreshRoute()
+
 // A UI-only command. It never enters the conversation or the host callback.
 $('form').onsubmit=async ev=>{
  ev.preventDefault()
@@ -1181,11 +1490,15 @@ $('form').onsubmit=async ev=>{
  }
  if(pending)return
  field.value='';resizeField();stop();pause(false)
+ $('problem').hidden=true
  const token=++turn
  add(q,true);setPending(true);director.wait()
  try{
   let answer
-  if(external){
+  const cfg=services.get(selected)
+  if(cfg){
+   answer=[await askService(cfg,q,token)]
+  }else if(external){
    const reply=await external(q,history.map(m=>({...m})))
    answer=typeof reply==='string'?[reply]:[reply.text,reply.action,reply.expression]
   }else{
@@ -1197,7 +1510,11 @@ $('form').onsubmit=async ev=>{
   setPending(false);say(...answer)
  }catch(err){
   if(token!==turn)return
-  setPending(false);say('连接暂时中断了。检查一下你的对话服务。','deny','neutral')
+  setPending(false);director.reset()
+  $('problem').textContent=err instanceof ServiceError?err.message:'连接暂时中断，请检查对话服务。'
+  $('problem').hidden=false
+  if(!field.value){field.value=q;resizeField()}
+  scrollToEnd()
  }
 }
 
@@ -1227,7 +1544,7 @@ $('asPNG').onclick=()=>{
  im.onload=()=>{c.getContext('2d').drawImage(im,0,0,2508,2508);URL.revokeObjectURL(link);c.toBlob(b=>save(b,'png'),'image/png')};
  im.onerror=()=>{URL.revokeObjectURL(link);toast('转换失败，请尝试导出 SVG')};im.src=link
 }
-window.AmadeusChat={actor,say,setAutonomy,get activity(){return director.mode},get autonomous(){return director.enabled},setResponder(fn){external=fn;$('offline').textContent=fn?'已使用宿主应用的对话服务。':'离线演示使用预设台词，未连接云端 AI。对话仅在当前页面保留。'}}
+window.AmadeusChat={actor,say,setAutonomy,get activity(){return director.mode},get autonomous(){return director.enabled},setResponder(fn){cancelReply();context=[];selected=null;external=fn;refreshRoute()}}
 syncPause();resizeField();add(intro)
 })()
 </script></body></html>
